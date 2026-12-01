@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hmac
 import json
+import logging
 import os
 from http.server import BaseHTTPRequestHandler
 from typing import Any
@@ -15,6 +16,7 @@ from bakedboston_optimizer.service import (
 )
 
 MAX_REQUEST_BYTES = 1_000_000
+logger = logging.getLogger(__name__)
 
 
 def _dispatch(payload: dict[str, Any]) -> dict[str, Any]:
@@ -70,6 +72,9 @@ class handler(BaseHTTPRequestHandler):
                 "diagnostics": {"backend": "gurobi", "detail": str(error)},
             })
         except Exception:
+            # Preserve the generic client response, while retaining the traceback
+            # in deployment logs for operational diagnosis.
+            logger.exception("Recommendation generation failed")
             self._json(500, {"error": "The optimizer could not generate recommendations."})
 
     def _json(self, status: int, payload: dict[str, object]) -> None:
