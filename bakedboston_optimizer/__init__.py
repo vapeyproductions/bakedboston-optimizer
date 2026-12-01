@@ -19,7 +19,7 @@ from .optimizer import (
     score_assignment_candidates,
     solver_version,
 )
-from .travel import HaversineTravelTimeProvider, TravelTimeProvider
+from .travel import HaversineTravelTimeProvider, ResilientTravelTimeProvider, TravelTimeProvider
 from .google_maps import GoogleMapsProvider
 from .network import BakedBostonNetworkClient, NetworkSnapshot, OrganizationRecord
 from .simulation import (
@@ -50,6 +50,7 @@ __all__ = [
     "BakedBostonNetworkClient",
     "DriverRequest",
     "HaversineTravelTimeProvider",
+    "ResilientTravelTimeProvider",
     "GoogleMapsProvider",
     "Location",
     "OptimizationWeights",

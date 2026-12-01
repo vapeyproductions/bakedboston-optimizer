@@ -3,6 +3,7 @@ from __future__ import annotations
 from datetime import datetime
 from math import asin, cos, radians, sin, sqrt
 from typing import Protocol
+from urllib.error import URLError
 
 from .models import Location
 
@@ -42,6 +43,33 @@ class HaversineTravelTimeProvider:
             destination.longitude,
         )
         return miles * self.road_factor / self.average_speed_mph * 60
+
+
+class ResilientTravelTimeProvider:
+    """Use a live provider when possible, with a stable local fallback.
+
+    A transient routing-provider error must not prevent a driver from seeing a
+    feasible rescue route.  Once the primary provider fails in a request, it is
+    skipped for the remaining candidate calculations to avoid repeated errors.
+    """
+
+    def __init__(self, primary: TravelTimeProvider, fallback: TravelTimeProvider) -> None:
+        self.primary = primary
+        self.fallback = fallback
+        self._primary_available = True
+
+    def duration_minutes(
+        self,
+        origin: Location,
+        destination: Location,
+        departure_at: datetime,
+    ) -> float:
+        if self._primary_available:
+            try:
+                return self.primary.duration_minutes(origin, destination, departure_at)
+            except (URLError, TimeoutError, RuntimeError, ValueError):
+                self._primary_available = False
+        return self.fallback.duration_minutes(origin, destination, departure_at)
 
 
 def _haversine_miles(lat1: float, lon1: float, lat2: float, lon2: float) -> float:

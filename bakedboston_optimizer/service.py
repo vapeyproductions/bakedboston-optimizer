@@ -15,7 +15,7 @@ from .models import AddressValidationStatus, BakeryPickup, DriverRequest, Locati
 from .network import BakedBostonNetworkClient, NetworkSnapshot, parse_snapshot
 from .optimizer import active_solver_backend, optimize_network, rank_routes
 from .simulation import SimulationConfig, simulate_snapshot
-from .travel import HaversineTravelTimeProvider
+from .travel import HaversineTravelTimeProvider, ResilientTravelTimeProvider
 from .web_export import build_web_payload
 
 
@@ -37,7 +37,15 @@ def recommend(payload: dict[str, Any]) -> dict[str, Any]:
     snapshot = _network()
     pickups = _pickups(snapshot, logged_at, search_until)
     pantries = _pantries(snapshot, logged_at, search_until)
-    travel = GoogleMapsProvider(os.environ["GOOGLE_MAPS_API_KEY"]) if os.getenv("GOOGLE_MAPS_API_KEY") else HaversineTravelTimeProvider()
+    fallback_travel = HaversineTravelTimeProvider()
+    travel = (
+        ResilientTravelTimeProvider(
+            GoogleMapsProvider(os.environ["GOOGLE_MAPS_API_KEY"]),
+            fallback_travel,
+        )
+        if os.getenv("GOOGLE_MAPS_API_KEY")
+        else fallback_travel
+    )
     request = DriverRequest(
         earliest_start=preferred_start,
         latest_finish=preferred_finish,
@@ -81,7 +89,7 @@ def recommend_network(payload: dict[str, Any]) -> dict[str, Any]:
         if os.getenv("GOOGLE_MAPS_API_KEY")
         else None
     )
-    travel = maps or HaversineTravelTimeProvider()
+    travel = ResilientTravelTimeProvider(maps, HaversineTravelTimeProvider()) if maps else HaversineTravelTimeProvider()
     zip_locations: dict[str, Location | None] = {}
     request_rows = [
         item for item in snapshot.ride_requests
