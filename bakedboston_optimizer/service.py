@@ -433,7 +433,8 @@ def _pickups(snapshot: NetworkSnapshot, earliest: datetime, latest: datetime) ->
     result: list[BakeryPickup] = []
     for item in snapshot.pickup_occurrences:
         bakery = bakeries.get(int(item["bakeryId"]))
-        if not bakery or item.get("status") != "confirmed":
+        reservable_demo_projection = bakery is not None and bakery.demo_mode and item.get("status") == "scheduled"
+        if not bakery or (item.get("status") != "confirmed" and not reservable_demo_projection):
             continue
         ready = _datetime(item["pickupWindowStartsAt"])
         deadline = _datetime(item["pickupDeadline"])
@@ -468,7 +469,7 @@ def _pantries(snapshot: NetworkSnapshot, earliest: datetime, latest: datetime) -
             continue
         service_mode = str(item.get("serviceMode") or "staffed")
         window_key = f"one-time:{item['id']}"
-        if not _pantry_window_confirmed(snapshot, pantry.id, window_key, service_mode):
+        if not _pantry_window_confirmed(snapshot, pantry.id, window_key, service_mode, pantry.demo_mode):
             continue
         deliveries = float(pantry.schedule.get("deliveriesSevenDays", 0) or 0)
         results.append(Pantry(
@@ -529,7 +530,7 @@ def _recurring_pantry_windows(snapshot: NetworkSnapshot, record: Any, earliest: 
             if _organization_paused_at(snapshot, "pantry", record.id, starts):
                 continue
             window_key = f"recurring:{current.isoformat()}:{index}"
-            if not _pantry_window_confirmed(snapshot, record.id, window_key, mode):
+            if not _pantry_window_confirmed(snapshot, record.id, window_key, mode, record.demo_mode):
                 continue
             results.append(Pantry(
                 id=f"{record.id}:recurring:{current.isoformat()}:{index}:{mode}",
@@ -558,10 +559,11 @@ def _pantry_window_confirmed(
     pantry_id: int,
     window_key: str,
     service_mode: str,
+    demo_mode: bool = False,
 ) -> bool:
     """Unattended windows are self-service; staffed windows require confirmation."""
 
-    if service_mode == "unattended":
+    if service_mode == "unattended" or demo_mode:
         return True
     expected = f"pantry-open:{pantry_id}:{window_key}"
     return any(

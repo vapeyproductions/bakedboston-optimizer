@@ -5,7 +5,7 @@ from datetime import datetime
 from unittest.mock import patch
 
 from bakedboston_optimizer.network import parse_snapshot
-from bakedboston_optimizer.service import _pantries, simulate_custom_experiment
+from bakedboston_optimizer.service import _pantries, _pickups, simulate_custom_experiment
 
 
 class ServiceFeasibilityTests(unittest.TestCase):
@@ -70,6 +70,51 @@ class ServiceFeasibilityTests(unittest.TestCase):
         snapshot = parse_snapshot(self.payload("unattended"))
 
         self.assertEqual(len(_pantries(snapshot, self.earliest, self.latest)), 1)
+
+    def test_demo_staffed_window_is_available_before_day_of_confirmation(self) -> None:
+        payload = self.payload("staffed")
+        payload["pantries"][0]["demoMode"] = True
+
+        self.assertEqual(len(_pantries(parse_snapshot(payload), self.earliest, self.latest)), 1)
+
+    def test_demo_scheduled_pickup_is_available_before_day_of_confirmation(self) -> None:
+        payload = {
+            "schemaVersion": 2,
+            "generatedAt": "2026-07-27T16:05:00-04:00",
+            "bakeries": [{
+                "id": 9,
+                "name": "Demo Test Bakery",
+                "address": "1 Demo Way, Boston, MA 02110",
+                "formattedAddress": "1 Demo Way, Boston, MA 02110, USA",
+                "googlePlaceId": "",
+                "demoMode": True,
+                "addressValidationStatus": "validated",
+                "latitude": 42.36,
+                "longitude": -71.06,
+                "readyTime": "{}",
+                "pickupDeadline": "{}",
+            }],
+            "pantries": [],
+            "availabilityWindows": [],
+            "availabilityPauses": [],
+            "scheduleExceptions": [],
+            "routes": [],
+            "pickupOccurrences": [{
+                "id": 11,
+                "bakeryId": 9,
+                "status": "scheduled",
+                "pickupWindowStartsAt": "2026-07-27T16:30:00-04:00",
+                "pickupDeadline": "2026-07-27T18:30:00-04:00",
+            }],
+            "rideRequests": [],
+            "routeOffers": [],
+            "drivers": [],
+            "pantryWindowConfirmations": [],
+        }
+
+        snapshot = parse_snapshot(payload)
+        self.assertEqual(len(snapshot.eligible_bakeries), 1)
+        self.assertEqual(len(_pickups(snapshot, self.earliest, self.latest)), 1)
 
     def test_active_pause_excludes_one_time_window(self) -> None:
         payload = self.payload("unattended")

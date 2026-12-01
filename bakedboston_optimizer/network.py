@@ -27,6 +27,7 @@ class OrganizationRecord:
     latitude: float | None
     longitude: float | None
     schedule: dict[str, Any]
+    demo_mode: bool = False
     schedule_source_url: str = ""
     schedule_verified_at: str = ""
     postal_code: str = ""
@@ -42,7 +43,7 @@ class OrganizationRecord:
             self.address_validation_status == AddressValidationStatus.VALIDATED.value
             and self.latitude is not None
             and self.longitude is not None
-            and bool(self.google_place_id)
+            and (bool(self.google_place_id) or self.demo_mode)
         )
 
     def location(self, google: GoogleMapsProvider | None = None) -> Location:
@@ -196,6 +197,7 @@ def _shared(item: dict[str, Any]) -> dict[str, Any]:
         "address_validation_status": str(item.get("addressValidationStatus") or "unvalidated"),
         "latitude": float(item["latitude"]) if item.get("latitude") is not None else None,
         "longitude": float(item["longitude"]) if item.get("longitude") is not None else None,
+        "demo_mode": bool(item.get("demoMode", False)),
         "schedule_source_url": str(item.get("scheduleSourceUrl") or ""),
         "schedule_verified_at": str(item.get("scheduleVerifiedAt") or ""),
         "postal_code": str(item.get("postalCode") or ""),
